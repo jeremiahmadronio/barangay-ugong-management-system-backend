@@ -79,7 +79,11 @@ public class SecurityConstant {
     // Endpoints restricted to ROOT_ADMIN or staff assigned to the CLEARANCE department
     public static final String[] CLEARANCE_ENDPOINTS = {
             "/api/v1/clearance/**",
-            "/api/v1/permits/**",
+            "/api/v1/permits/**"
+    };
+
+    // Endpoints restricted to ROOT_ADMIN or staff assigned to the FTJS department
+    public static final String[] FTJS_ENDPOINTS = {
             "/api/v1/ftjs/**"
     };
 

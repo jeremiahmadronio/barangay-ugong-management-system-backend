@@ -10,6 +10,7 @@ import com.barangay.zshared.audit.repository.AuditLogsRepository;
 import com.barangay.zshared.dto.AdminDashboardDTO;
 import com.barangay.zshared.dto.BarangayAdminDashboardKpiDTO;
 import com.barangay.zshared.dto.DepartmentWeeklyOverviewDTO;
+import com.barangay.zshared.enumerated.UserStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -113,7 +114,7 @@ public class AdminDashboardService {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime startOfWeek = now.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toLocalDate().atStartOfDay();
 
-        long totalUsers = userRepository.countTotalUsers();
+        long totalUsers = userRepository.countTotalSystemUsers(UserStatus.ARCHIVED);
         long totalResidents = residentRepository.countTotalResidents();
         long totalOfficers = officerRepository.countTotalOfficers();
 
