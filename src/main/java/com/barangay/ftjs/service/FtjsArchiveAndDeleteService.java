@@ -177,33 +177,38 @@ public class FtjsArchiveAndDeleteService {
 
 
     /**
-     * Permanently deletes an FTJS record and all associated child entities.
+     * Permanently deletes an FTJS record by marking it permanently deleted (soft-purge)
+     * to preserve foreign key integrity with linked cases and audit history.
      */
     @Transactional
     public void permanentlyDelete(Long id) {
-        ftjsRepository.deleteChildAffidavits(id);
-        ftjsRepository.deleteChildTimelines(id);
-        ftjsRepository.deleteChildNotes(id);
+        FirstTimeJobSeeker ftjs = ftjsRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Deleted FTJS application with ID " + id + " not found in trash."));
 
-        int affectedRows = ftjsRepository.hardDeleteById(id);
-        if (affectedRows == 0) {
-            throw new EntityNotFoundException("Deleted FTJS application with ID " + id + " not found in trash.");
+        if (!ftjs.isDeleted()) {
+            throw new IllegalStateException("FTJS application must be in trash before it can be permanently deleted.");
         }
+
+        ftjs.permanentDelete();
+        ftjsRepository.save(ftjs);
     }
 
 
     /**
-     * Permanently deletes multiple FTJS records and their child entities in batch.
+     * Permanently deletes multiple FTJS records by marking them permanently deleted.
      */
     @Transactional
     public void permanentlyDeleteBatch(List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return;
         }
-        ftjsRepository.deleteChildAffidavitsBatch(ids);
-        ftjsRepository.deleteChildTimelinesBatch(ids);
-        ftjsRepository.deleteChildNotesBatch(ids);
-        ftjsRepository.hardDeleteByIds(ids);
+        List<FirstTimeJobSeeker> records = ftjsRepository.findAllById(ids);
+        for (FirstTimeJobSeeker ftjs : records) {
+            if (ftjs.isDeleted()) {
+                ftjs.permanentDelete();
+            }
+        }
+        ftjsRepository.saveAll(records);
     }
 
 

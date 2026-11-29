@@ -55,6 +55,10 @@ public class EncryptedFieldConverter implements AttributeConverter<String, Strin
             throw new IllegalStateException(
                     "AesEncryptionService is not initialized. Cannot read encrypted data.");
         }
-        return encryptionService.decryptSafe(dbData);
+        try {
+            return encryptionService.decryptSafe(dbData);
+        } catch (Exception e) {
+            return dbData;
+        }
     }
 }
