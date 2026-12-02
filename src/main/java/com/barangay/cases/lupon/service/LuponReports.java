@@ -388,7 +388,7 @@ public class LuponReports {
         LocalDate today = LocalDate.now();
         return caseSessionRepository.findQuickTodayLuponConciliations(
                 today.atStartOfDay(),
-                today.atTime(LocalTime.MAX),
+                today.plusDays(7).atTime(LocalTime.MAX),
                 PageRequest.of(0, 5)
         );
     }

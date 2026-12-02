@@ -629,18 +629,19 @@ public interface CaseRepository extends JpaRepository<Case, Long>, CaseRepositor
 
     @Query("""
             SELECT
-                CAST(c.createdAt AS LocalDate) AS date,
+                CAST(COALESCE(lr.referredAt, c.createdAt) AS LocalDate) AS date,
                 COUNT(c.id) AS count
             FROM Case c
+            LEFT JOIN c.luponReferral lr
             WHERE (c.previousCaseNumber IS NULL OR TRIM(c.previousCaseNumber) = '')
               AND (c.isArchived IS NULL OR c.isArchived = false)
               AND (c.isDeleted IS NULL OR c.isDeleted = false)
               AND (c.isPermanentDeleted IS NULL OR c.isPermanentDeleted = false)
               AND (c.luponReferral IS NOT NULL OR c.caseStatus = com.barangay.zshared.enumerated.CaseStatus.UNDER_CONCILIATION OR (c.department IS NOT NULL AND UPPER(c.department.name) = 'LUPON') OR EXISTS (SELECT 1 FROM Case child WHERE child.previousCaseNumber = c.caseNumber AND (child.luponReferral IS NOT NULL OR child.caseStatus = com.barangay.zshared.enumerated.CaseStatus.UNDER_CONCILIATION OR (child.department IS NOT NULL AND UPPER(child.department.name) = 'LUPON'))))
-              AND c.createdAt >= :startDate
-              AND c.createdAt <= :endDate
-            GROUP BY CAST(c.createdAt AS LocalDate)
-            ORDER BY CAST(c.createdAt AS LocalDate) ASC
+              AND COALESCE(lr.referredAt, c.createdAt) >= :startDate
+              AND COALESCE(lr.referredAt, c.createdAt) <= :endDate
+            GROUP BY CAST(COALESCE(lr.referredAt, c.createdAt) AS LocalDate)
+            ORDER BY CAST(COALESCE(lr.referredAt, c.createdAt) AS LocalDate) ASC
         """)
         List<CaseCountByDayProjection> getDailyLuponCaseCounts(
                 @Param("startDate") LocalDateTime startDate,

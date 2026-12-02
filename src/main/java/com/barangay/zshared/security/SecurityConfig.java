@@ -82,6 +82,8 @@ public class SecurityConfig {
                         .requestMatchers(ADMIN_ENDPOINTS).hasAnyRole(ROLE_ADMIN, ROLE_ROOT_ADMIN, ROLE_SYSTEM_ADMIN)
                         .requestMatchers(VAWC_ENDPOINTS).access(deptAccess("VAWC"))
                         .requestMatchers(LUPON_ENDPOINTS).access(deptAccess("LUPON"))
+                        .requestMatchers("/api/v1/blotter/files/**", "/api/v1/blotter/{id}", "/api/v1/blotter/{id}/notes", "/api/v1/blotter/{id}/timeline", "/api/v1/blotter/{id}/status", "/api/v1/blotter/{id}/reopen")
+                            .hasAnyAuthority("ROLE_ROOT_ADMIN", "ROLE_SYSTEM_ADMIN", "ROLE_ADMIN", "DEPT_BLOTTER", "DEPT_LUPON")
                         .requestMatchers(BLOTTER_ENDPOINTS).access(deptAccess("BLOTTER"))
                         .requestMatchers(BCPC_ENDPOINTS).access(deptAccess("BCPC"))
                         .requestMatchers(CLEARANCE_ENDPOINTS).access(deptAccess("CLEARANCE"))
