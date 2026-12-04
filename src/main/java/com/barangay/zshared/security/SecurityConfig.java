@@ -55,8 +55,9 @@ public class SecurityConfig {
      */
     private static AuthorizationManager<RequestAuthorizationContext> deptAccess(String dept) {
         return new WebExpressionAuthorizationManager(
-                "hasAnyRole('ROOT_ADMIN', 'SYSTEM_ADMIN') or " +
-                        "(hasAnyRole('ADMIN', 'STAFF', 'OFFICER') and (hasAuthority('DEPT_" + dept + "') or hasAuthority('DEPT_" + dept + "_TAGAPAMAYAPA')))"
+                "hasAnyRole('ROOT_ADMIN', 'SYSTEM_ADMIN', 'ADMIN') or " +
+                        "hasAuthority('DEPT_KAPITANA') or " +
+                        "(hasAnyRole('STAFF', 'OFFICER') and (hasAuthority('DEPT_" + dept + "') or hasAuthority('DEPT_" + dept + "_TAGAPAMAYAPA')))"
         );
     }
 
@@ -83,7 +84,7 @@ public class SecurityConfig {
                         .requestMatchers(VAWC_ENDPOINTS).access(deptAccess("VAWC"))
                         .requestMatchers(LUPON_ENDPOINTS).access(deptAccess("LUPON"))
                         .requestMatchers("/api/v1/blotter/files/**", "/api/v1/blotter/{id}", "/api/v1/blotter/{id}/notes", "/api/v1/blotter/{id}/timeline", "/api/v1/blotter/{id}/status", "/api/v1/blotter/{id}/reopen")
-                            .hasAnyAuthority("ROLE_ROOT_ADMIN", "ROLE_SYSTEM_ADMIN", "ROLE_ADMIN", "DEPT_BLOTTER", "DEPT_LUPON")
+                            .hasAnyAuthority("ROLE_ROOT_ADMIN", "ROLE_SYSTEM_ADMIN", "ROLE_ADMIN", "DEPT_KAPITANA", "DEPT_BLOTTER", "DEPT_LUPON")
                         .requestMatchers(BLOTTER_ENDPOINTS).access(deptAccess("BLOTTER"))
                         .requestMatchers(BCPC_ENDPOINTS).access(deptAccess("BCPC"))
                         .requestMatchers(CLEARANCE_ENDPOINTS).access(deptAccess("CLEARANCE"))

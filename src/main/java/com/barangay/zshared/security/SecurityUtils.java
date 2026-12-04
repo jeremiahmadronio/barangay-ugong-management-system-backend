@@ -49,6 +49,14 @@ public class SecurityUtils {
             if ("ROOT_ADMIN".equalsIgnoreCase(roleName) || "SYSTEM_ADMIN".equalsIgnoreCase(roleName)) {
                 return true;
             }
+            if ("ADMIN".equalsIgnoreCase(roleName) && permissionName != null && permissionName.toLowerCase().contains("view")) {
+                return true;
+            }
+        }
+        boolean isKapitana = user.getDepartments() != null && user.getDepartments().stream()
+                .anyMatch(d -> d != null && "KAPITANA".equalsIgnoreCase(d.getName()));
+        if (isKapitana && permissionName != null && permissionName.toLowerCase().contains("view")) {
+            return true;
         }
         if (user.getCustomPermissions() == null || user.getCustomPermissions().isEmpty()) {
             return false;
