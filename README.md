@@ -1,4 +1,4 @@
-# UgongConnect Backend
+# SerbisyoKo Backend
 
 **SerbisyoKo: A Web-Based Barangay Operations Management System** for Barangay Ugong, Valenzuela City.
 
