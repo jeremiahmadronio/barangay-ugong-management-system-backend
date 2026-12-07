@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -51,7 +52,8 @@ public class SecurityConfig {
 
     /**
      * Creates an access rule for department-specific endpoints.
-     * ROOT_ADMIN and SYSTEM_ADMIN can always access. ADMIN, STAFF, and OFFICER need the matching department authority.
+     * ROOT_ADMIN, SYSTEM_ADMIN, and ADMIN can always access, and so can users in the KAPITANA department (view-only oversight).
+     * STAFF and OFFICER need the matching department authority.
      */
     private static AuthorizationManager<RequestAuthorizationContext> deptAccess(String dept) {
         return new WebExpressionAuthorizationManager(
@@ -78,6 +80,8 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+                        // Read-only public portal settings and container/EB health probe (GET only; POST /api/settings stays admin-only)
+                        .requestMatchers(HttpMethod.GET, "/api/settings", "/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/api/v1/users/me", "/api/v1/users/profile", "/api/v1/users/profile/**", "/api/v1/users/change-password", "/api/v1/users/global-mfa", "/api/v1/users/totp/**").authenticated()
                         .requestMatchers(ROOT_ADMIN_ENDPOINTS).hasAnyRole(ROLE_ROOT_ADMIN, ROLE_SYSTEM_ADMIN)
                         .requestMatchers(ADMIN_ENDPOINTS).hasAnyRole(ROLE_ADMIN, ROLE_ROOT_ADMIN, ROLE_SYSTEM_ADMIN)

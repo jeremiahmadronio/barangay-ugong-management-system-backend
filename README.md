@@ -102,7 +102,7 @@ docker run -p 8080:8080 --add-host=host.docker.internal:host-gateway --env-file 
 The API runs at `http://localhost:8080`.
 
 - Health check: http://localhost:8080/actuator/health
-- Log in with `ROOT_EMAIL` and `ROOT_PASSWORD` through `POST /api/v1/auth/login`, then explore the endpoints in [Swagger UI](#api-documentation). The Root Admin account is created automatically on first startup.
+- Log in with `ROOT_EMAIL` and `ROOT_PASSWORD` through `POST /api/v1/auth/login`, then explore the endpoints in [Swagger UI](#api-documentation). The first administrator account (username `superadmin`, role `SYSTEM_ADMIN`, called the Root Admin in this document) is created automatically on first startup.
 
 ### Build a production jar (skips tests)
 
@@ -136,12 +136,13 @@ The API runs at `http://localhost:8080`.
 | `AWS_REGION` | AWS region (e.g. `ap-southeast-1`) |
 | `AWS_ACCESS_KEY_ID` | Only needed for local or Docker dev. Not needed on AWS EB with an IAM role |
 | `AWS_SECRET_ACCESS_KEY` | Only needed for local or Docker dev. Not needed on AWS EB with an IAM role |
-| `ROOT_EMAIL` | Email of the first Root Admin account (auto-created on startup) |
-| `ROOT_PASSWORD` | Password of the first Root Admin account |
+| `ROOT_EMAIL` | Email of the first administrator account (role `SYSTEM_ADMIN`, username `superadmin`, auto-created on startup) |
+| `ROOT_PASSWORD` | Password of the first administrator account |
 | `CORS_ALLOWED_ORIGINS` | Frontend URL allowed to call the API |
 | `SWAGGER_CONTACT_NAME` | Contact name shown in Swagger UI |
 | `SWAGGER_CONTACT_EMAIL` | Contact email shown in Swagger UI |
-| `JAVA_TOOL_OPTIONS` | Optional JVM flags, e.g. `-XX:MaxRAMPercentage=65.0` to limit heap on small instances |
+| `JAVA_TOOL_OPTIONS` | Optional JVM flags for non-Docker hosts such as Elastic Beanstalk, e.g. `-XX:MaxRAMPercentage=65.0` to limit heap on small instances |
+| `JAVA_OPTS` | Docker image only. JVM flags used by the container entrypoint (default: `-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Duser.timezone=Asia/Manila`). Override this, not `JAVA_TOOL_OPTIONS`, to change the heap size in Docker |
 
 Never commit your real `.env` file.
 
@@ -154,7 +155,7 @@ With the server running:
 
 REST endpoints are under `/api/v1/...`. Operational endpoints sit outside that prefix: `/actuator/health`, `/swagger-ui/index.html`, and `/v3/api-docs`.
 
-The API title is **"UgongConnect: Barangay Ugong Management System API"** (v1.0.0). All endpoints require a JWT Bearer token except login and the public content endpoints.
+The API title is **"UgongConnect: Barangay Ugong Management System API"** (v1.0.0). All endpoints require a JWT Bearer token except login, the public content endpoints (announcements, services, officials, and `GET /api/settings`), `/uploads/**`, `/actuator/health`, and the Swagger/OpenAPI docs.
 
 1. Call `POST /api/v1/auth/login` with your credentials to get a token.
 2. Click **Authorize** in Swagger UI and enter: `Bearer <your_token>`
@@ -175,8 +176,8 @@ A summary of the core business routes. Swagger UI has the full list. Routes are 
 | **FTJS** | `/api/v1/ftjs` | `GET /search-resident`<br>`POST /entry`<br>`POST /re-issuance-request/{id}` | RA 11261 First-Time Job Seeker certification, one-time issuance safeguard, lost certificate re-issuance request and verification |
 | **Officers (Kapitana)** | `/api/v1/officers`<br>`/api/v1/kapitana` | `POST /`<br>`GET /lupon`<br>`GET /dashboard-kpi` | Barangay official directory, Lupon Tagapamayapa roster assignment, executive dashboard for the Punong Barangay |
 | **Users & RBAC** | `/api/v1/users`<br>`/api/v1/system-users` | `POST /create-admin`<br>`PATCH /{id}/lock`<br>`PATCH /{id}/status` | Role-Based Access Control (RBAC), department isolation, account lock/unlock, staff onboarding |
-| **Audit & Backup** | `/api/v1/audit-logs`<br>`/api/v1/admin/backups` | `GET /`<br>`POST /admin/backups/trigger`<br>`GET /admin/backups/schedule` | System audit trails and automated AES-GCM encrypted database backups to Amazon S3 |
-| **Public CMS** | `/api/v1/cms/announcements`<br>`/api/settings` | `GET /public`<br>`GET /settings` | Public portal announcements, emergency hotlines, and barangay profile settings |
+| **Audit & Backup** | `/api/v1/audit-logs`<br>`/api/v1/admin/backups` | `GET /` (audit logs)<br>`POST /trigger` (backups)<br>`GET /schedule` (backups) | System audit trails and automated AES-GCM encrypted database backups to Amazon S3 |
+| **Public CMS** | `/api` | `GET /v1/cms/announcements/public`<br>`GET /v1/cms/services/public`<br>`GET /public/officials`<br>`GET /settings` | Public portal announcements, emergency hotlines, and barangay profile settings |
 
 ## Architecture
 
@@ -295,13 +296,13 @@ src/main/java/com/barangay/
 └── zshared/             # Cross-cutting concerns
     ├── audit/           # Audit log
     ├── backup/          # AES-encrypted S3 backup
-    ├── config/          # Security, CORS, OpenAPI, AWS S3
-    ├── dataseeds/       # Root admin and role seeders
+    ├── config/          # OpenAPI and AWS S3 config
+    ├── dataseeds/       # Root admin, role, department, permission, clearance template, and CMS seeders
     ├── enumerated/      # Global enums
     ├── exception/       # Global exception handler
     ├── notification/    # Email service
     ├── scheduler/       # Scheduled tasks
-    ├── security/        # JWT filter, security constants
+    ├── security/        # Security rules and CORS, JWT filter, AES encryption, security constants
     └── util/, dto/, entity/, mapper/, repository/
 
 src/test/java/com/barangay/       # 59 unit test files, mirrors the main packages
@@ -329,10 +330,20 @@ Tests use JUnit 5, Mockito, AssertJ, and an in-memory H2 database under the `tes
 ./mvnw test -Dtest=BlotterCaseServiceTest   # run one class
 ```
 
+## CI/CD
+
+GitHub Actions runs on every push and pull request to `main` ([`ci-cd.yml`](.github/workflows/ci-cd.yml)):
+
+1. **Build and test:** sets up JDK 24 (Temurin), runs `./mvnw clean test -B`, builds the production jar, and uploads it as the `serbisyoko-backend-jar` artifact (kept for 7 days).
+2. **Docker build:** builds the image from the `Dockerfile` as a validation step. The image is not pushed.
+
+The pipeline does not deploy. Deployment to Elastic Beanstalk is manual (see [Deployment](#deployment)).
+
 ## Security
 
 - **Authentication & MFA:** Passwords are hashed with BCrypt. Sessions use stateless signed JWTs, with 2-step verification (Email OTP or TOTP Authenticator).
 - **Access Control:** Role-Based Access Control (RBAC) and strict department isolation. For example, Blotter staff cannot access sensitive VAWC or BCPC cases.
+- **Seeded roles:** `SYSTEM_ADMIN` (full access, the first account is created at startup), `ADMIN` (Barangay Admin, view access across all departments), and `OFFICER` (needs the matching department assignment). Users assigned to the `KAPITANA` department also get view access across departments. The seeded departments are Blotter, Lupon, VAWC, BCPC, Clearance, FTJS, Admin, and Kapitana.
 - **Injection & Input Defense:** Parameter-bound queries through Spring Data JPA (SQL injection prevention) and Jakarta Bean Validation (`@Valid`) on all incoming request payloads.
 - **Data Encryption:** Sensitive records are encrypted with AES. The key is loaded from environment variables, not stored in the codebase.
 - **Encrypted Backups:** Database backups are encrypted with AES-GCM and verified with SHA-256 before upload to private Amazon S3.
@@ -382,7 +393,7 @@ flowchart LR
 **Notes**
 
 - The app listens on port `8080` by default. If your hosting platform's proxy expects a different port (for example, Elastic Beanstalk Java SE expects `5000`), set `SERVER_PORT` to match.
-- On a single small instance, memory use can reach about 94%. Set `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=65.0` to leave room for the OS and the proxy.
+- On a single small instance, memory use can reach about 94%. Set `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=65.0` to leave room for the OS and the proxy. This applies to Elastic Beanstalk. In Docker, override `JAVA_OPTS` instead.
 
 ## Authors
 
